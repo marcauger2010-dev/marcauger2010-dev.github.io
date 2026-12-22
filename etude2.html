@@ -1835,6 +1835,51 @@ function drawPanel(){
   drawPanelButtons();
 }
 
+
+/* ---------- Navigation RA (v13, demande de Marc) ----------
+   Manche gauche, joystick : avant / arrière / gauche / droite
+   (déplacement par rapport à la direction du regard).
+   Manche droit, joystick : gauche/droite = rotation du modèle,
+   haut/bas = monter / descendre.
+   Boutons A/X = zoom +, B/Y = zoom −. */
+function stickAxes(ctrl){
+  var src=ctrl&&ctrl.userData&&ctrl.userData.inputSource;
+  if(!src||!src.gamepad||!src.gamepad.axes||src.gamepad.axes.length<4)return null;
+  var x=src.gamepad.axes[2]||0,y=src.gamepad.axes[3]||0;
+  if(Math.abs(x)<0.18)x=0;
+  if(Math.abs(y)<0.18)y=0;
+  return {x:x,y:y,hand:src.handedness||'',buttons:src.gamepad.buttons||[]};
+}
+function updateNavigation(dt){
+  if(!renderer.xr.isPresenting||held||panelHeld)return;
+  var cam=renderer.xr.getCamera();
+  var fwd=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion);
+  fwd.y=0;
+  if(fwd.lengthSq()<0.001)fwd.set(0,0,-1);
+  fwd.normalize();
+  var right=new THREE.Vector3(-fwd.z,0,fwd.x);
+  controllers.forEach(function(ctrl){
+    var st=stickAxes(ctrl);
+    if(!st)return;
+    if(st.hand==='left'){
+      /* joystick haut (y négatif) = avancer vers le modèle */
+      worldGroup.position.addScaledVector(fwd,-st.y*0.9*dt);
+      worldGroup.position.addScaledVector(right,st.x*0.9*dt);
+    }else if(st.hand==='right'){
+      worldGroup.rotation.y-=st.x*1.4*dt;
+      worldGroup.position.y-=st.y*0.6*dt;
+    }
+    var b=st.buttons;
+    if(b[4]&&b[4].pressed)worldGroup.scale.multiplyScalar(1+0.8*dt);
+    if(b[5]&&b[5].pressed)worldGroup.scale.multiplyScalar(1-0.8*dt);
+    var sc=THREE.MathUtils.clamp(worldGroup.scale.x,0.4,2.5);
+    worldGroup.scale.setScalar(sc);
+  });
+  worldGroup.position.x=THREE.MathUtils.clamp(worldGroup.position.x,-3,3);
+  worldGroup.position.z=THREE.MathUtils.clamp(worldGroup.position.z,-4,1.5);
+  worldGroup.position.y=THREE.MathUtils.clamp(worldGroup.position.y,-1.6,1.2);
+}
+
 /* ---------- Manches Quest ---------- */
 var held=null;        /* {controller, offset:Matrix4} */
 var panelHeld=null;   /* {controller, offset:Matrix4} */
@@ -1979,6 +2024,8 @@ function startSession(session,mode){
   }catch(e){}
   session.addEventListener('end',function(){
     worldGroup.position.set(0,0,0);
+    worldGroup.rotation.set(0,0,0);
+    worldGroup.scale.setScalar(1);
     assembly.position.y=0;
     panel.visible=false;
     ground.material.opacity=0.92;
@@ -2133,6 +2180,7 @@ renderer.setAnimationLoop(function(t){
     if(k>=1)m.tween=null;
   });
   updateHeld();
+  updateNavigation(dt);
   updateBadges();
   updateArm(dt);
   updatePanelHover();
