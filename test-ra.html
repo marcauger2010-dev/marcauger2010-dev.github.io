@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test RA minimal — Quest 3</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#111;color:#fff;margin:0;padding:24px}
+h1{font-size:28px}button{display:block;width:100%;padding:28px;margin:16px 0;font-size:24px;font-weight:700;border:0;border-radius:14px;background:#ff7a00;color:#111}
+button.vr{background:#ffd166}#out{white-space:pre-wrap;background:#222;padding:16px;border-radius:12px;font-size:17px;line-height:1.5}
+</style></head><body>
+<h1>Test RA minimal</h1>
+<p>Un seul bouton, une seule demande, aucun modèle 3D. Touchez un bouton et lisez le résultat.</p>
+<button id="ar">Démarrer RA (immersive-ar)</button>
+<button id="vr" class="vr">Démarrer VR (immersive-vr)</button>
+<div id="out">Diagnostic en cours…</div>
+<script>
+const out=document.getElementById('out');const lines=[];
+function show(){out.textContent=lines.join('\n')}
+function log(s){lines.push(s);show()}
+log('Adresse : '+location.href);
+log('Protocole : '+location.protocol+' · origine : '+(location.origin||'(aucune)'));
+log('Contexte sécurisé : '+(window.isSecureContext?'OUI':'NON'));
+log('Page dans un cadre : '+(window.self!==window.top?'OUI':'NON'));
+try{log('Permissions-Policy xr-spatial-tracking : '+(document.featurePolicy&&document.featurePolicy.allowsFeature?String(document.featurePolicy.allowsFeature('xr-spatial-tracking')):'inconnu'))}catch(e){log('Permissions-Policy : erreur '+e.name)}
+log('navigator.xr : '+(navigator.xr?'OUI':'NON'));
+if(navigator.xr){
+  navigator.xr.isSessionSupported('immersive-ar').then(v=>log('immersive-ar supporté : '+(v?'OUI':'NON'))).catch(e=>log('immersive-ar supporté : erreur '+e.name+' — '+e.message));
+  navigator.xr.isSessionSupported('immersive-vr').then(v=>log('immersive-vr supporté : '+(v?'OUI':'NON'))).catch(e=>log('immersive-vr supporté : erreur '+e.name+' — '+e.message));
+}
+if(navigator.permissions&&navigator.permissions.query){
+  navigator.permissions.query({name:'xr-spatial-tracking'}).then(p=>log('Permission xr-spatial-tracking : '+p.state)).catch(e=>log('Permission xr-spatial-tracking : non interrogeable ('+e.name+')'));
+}
+function start(mode){
+  log('--- Clic '+mode+' · activation utilisateur : '+(navigator.userActivation?String(navigator.userActivation.isActive):'inconnu')+' · page visible : '+document.visibilityState+' · focus : '+document.hasFocus());
+  if(!navigator.xr){log('Résultat : navigator.xr absent');return}
+  navigator.xr.requestSession(mode).then(session=>{
+    log('Résultat : SESSION DÉMARRÉE ('+mode+') — la RA/VR du casque fonctionne. Touchez le bouton Meta pour sortir.');
+    session.addEventListener('end',()=>log('Session terminée.'));
+  }).catch(e=>{
+    log('Résultat : REFUSÉ — '+e.name+' — '+e.message);
+  });
+}
+document.getElementById('ar').addEventListener('click',()=>start('immersive-ar'));
+document.getElementById('vr').addEventListener('click',()=>start('immersive-vr'));
+show();
+</script></body></html>
