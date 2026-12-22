@@ -1361,7 +1361,13 @@ function moduleWorldCentre(m){
   return m.group.getWorldPosition(new THREE.Vector3());
 }
 function targetWorldCentre(m){
-  return inner.localToWorld(m.target.clone());
+  /* v14 : cible dans le repère du parent réel de la pièce — pour les
+     pièces du bras, le parent est le pivot du bras, pas inner. Avant,
+     la distance centre à centre des pièces du bras (dès la #24) ne
+     tombait jamais sous le seuil : impossible de clipper. */
+  var par=m.group.parent||inner;
+  par.updateWorldMatrix(true,false);
+  return par.localToWorld(m.target.clone());
 }
 function centreDistanceM(m){
   return moduleWorldCentre(m).distanceTo(targetWorldCentre(m));
@@ -1490,7 +1496,7 @@ canvas.addEventListener('pointermove',function(e){
     var ray=pointerRay(e),hit=new THREE.Vector3();
     if(ray.intersectPlane(drag.plane,hit)){
       var world=hit.add(drag.offset);
-      m.group.position.copy(inner.worldToLocal(world.clone()));
+      m.group.position.copy((m.group.parent||inner).worldToLocal(world.clone()));
       applyMagnet(m);
     }
   }
@@ -1982,7 +1988,9 @@ function updateHeld(){
     var m=modules[state.step];
     if(m){
       var desired=new THREE.Matrix4().multiplyMatrices(held.controller.matrixWorld,held.offset);
-      var local=new THREE.Matrix4().copy(inner.matrixWorld).invert().multiply(desired);
+      var parM=m.group.parent||inner;
+      parM.updateWorldMatrix(true,false);
+      var local=new THREE.Matrix4().copy(parM.matrixWorld).invert().multiply(desired);
       var pos=new THREE.Vector3(),quat=new THREE.Quaternion(),scl=new THREE.Vector3();
       local.decompose(pos,quat,scl);
       m.group.position.copy(pos);
